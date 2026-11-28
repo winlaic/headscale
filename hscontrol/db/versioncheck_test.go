@@ -100,6 +100,15 @@ func TestPseudoVersionTime(t *testing.T) {
 		},
 
 		// Reject: real release tags must not look like pseudo-versions.
+		{
+			name:     "dirty worktree pseudo-version",
+			input:    "v0.0.0-20261127124129-00822e6361eb+dirty",
+			wantOK:   true,
+			wantTime: parseTS("20261127124129"),
+		},
+		{name: "dirty release tag", input: "v0.29.7+dirty"},
+		{name: "dirty malformed timestamp", input: "v0.0.0-20261322092201-58a85b68b3d9+dirty"},
+		{name: "dirty malformed hash", input: "v0.0.0-20260522092201-58a85b6+dirty"},
 		{name: "release tag", input: "v0.29.0"},
 		{name: "pre-release tag", input: "v0.29.0-beta.1"},
 		{name: "rc tag", input: "v0.29.0-rc1"},
@@ -154,6 +163,8 @@ func TestIsDev(t *testing.T) {
 		{name: "empty", input: "", want: true},
 		{name: "dev", input: "dev", want: true},
 		{name: "devel", input: "(devel)", want: true},
+		{name: "dirty pseudo-version", input: "v0.0.0-20261127124129-00822e6361eb+dirty", want: true},
+		{name: "dirty release is not dev", input: "v0.29.7+dirty", want: false},
 		{name: "release tag", input: "v0.28.0", want: false},
 		{name: "release tag no v", input: "0.28.0", want: false},
 		{name: "pre-release tag", input: "v0.29.0-beta.1", want: false},

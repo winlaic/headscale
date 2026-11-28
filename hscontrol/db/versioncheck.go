@@ -155,6 +155,9 @@ var pseudoVersionSuffix = regexp.MustCompile(`[-.](\d{14})-[0-9a-f]{12}$`)
 // timestamp must parse as a real UTC time; lookalikes with malformed
 // dates (e.g. month 13, day 30 in February) are rejected.
 func pseudoVersionTime(v string) (time.Time, bool) {
+	// Go stamps a modified checkout with +dirty. It is still a development
+	// pseudo-version, not a release with a synthetic v0.0.0 baseline.
+	v = strings.TrimSuffix(v, "+dirty")
 	m := pseudoVersionSuffix.FindStringSubmatch(v)
 	if m == nil {
 		return time.Time{}, false
