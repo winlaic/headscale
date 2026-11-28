@@ -154,6 +154,84 @@ export HEADSCALE_DNS_CHALLENGE_PROVIDER_API_KEY=file:/run/secrets/gigahost-api-k
 Use `HEADSCALE_DNS_CHALLENGE_PROVIDER` to pass the whole provider as a JSON object. The `config` of `acmedns` is an
 object: set it there, or point `HEADSCALE_DNS_CHALLENGE_PROVIDER_CONFIG` to a JSON file with `file:<path>`.
 
+### Tencent Cloud DNSPod
+
+Use `tencentcloud` for the Tencent Cloud DNSPod API (SecretId/SecretKey), not the legacy DNSPod token API.
+The provider uses `github.com/libdns/tencentcloud` v1.4.3's TC3 signer with libdns v1.1.1. A TXT-only adapter adds
+configuration tags, bounded HTTP requests, API error checks and exact-value cleanup; it does not use upstream's
+unchecked HTTP response handling or replace the process-wide HTTP client.
+
+```yaml title="config.yaml (DNS section only)"
+dns:
+  magic_dns: true
+  base_domain: ts.example.com
+  certificates:
+    enabled: true
+    zone: example.com
+  challenge:
+    propagation_timeout: 5m
+    provider:
+      name: tencentcloud
+      secret_id: "file:${CREDENTIALS_DIRECTORY}/dnspod-secret-id"
+      secret_key: "file:${CREDENTIALS_DIRECTORY}/dnspod-secret-key"
+      # For temporary CAM credentials, also supply their session token:
+      # session_token: "file:${CREDENTIALS_DIRECTORY}/dnspod-session-token"
+```
+
+`zone` must be the zone hosted in DNSPod. For `node.ts.example.com`, the provider sends `Domain: example.com` and
+`SubDomain: _acme-challenge.node.ts`. It creates TXT values on the default line without replacing existing values,
+and deletes the returned record ID. When no created ID is available, it paginates the record list and matches
+name, type and value before deleting. An empty TXT value is rejected. TXT records use a minimum TTL of 600 seconds,
+compatible with the [free plan](https://docs.dnspod.cn/dns/help-ttl/). Allow time for DNS propagation and cached
+negative answers.
+
+Each setting also works with `HEADSCALE_DNS_CHALLENGE_PROVIDER_SECRET_ID`,
+`HEADSCALE_DNS_CHALLENGE_PROVIDER_SECRET_KEY` and `HEADSCALE_DNS_CHALLENGE_PROVIDER_SESSION_TOKEN`.
+These variables accept `file:<path>` too. Secret files must be readable only by the service account or root;
+with systemd, supply them using `LoadCredential` and use the references above. Never put actual keys in examples,
+command arguments or version control. HTTP/API errors omit response bodies, API messages and transport details
+because these can repeat credentials.
+
+#### Least-privilege CAM policy
+
+Use a dedicated CAM sub-user or role. The provider only calls `CreateRecord`, `DescribeRecordList` and `DeleteRecord`;
+it does not need `ModifyRecord`, domain creation/deletion, domain listing, or `QcloudDNSPodFullAccess`.
+Scope the policy to the hosted zone's numeric DomainId and its owner's UIN, obtained separately in the console:
+
+```json
+{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "dnspod:CreateRecord",
+        "dnspod:DescribeRecordList",
+        "dnspod:DeleteRecord"
+      ],
+      "resource": ["qcs::dnspod::uin/OWNER_UIN:domain/DOMAIN_ID"]
+    }
+  ]
+}
+```
+
+Replace both placeholders before use. These three actions support
+[domain resource scoping](https://cloud.tencent.com/document/product/598/99243).
+This limits the credential to a zone, but does not limit it to TXT records or `_acme-challenge` names inside that
+zone. A separate delegated challenge zone can reduce that scope if the DNS layout and certificate flow are
+configured for it. Do not assume a subdomain string alone creates a separate CAM resource.
+
+DNSPod continues to serve authoritative DNS. Headscale only needs outbound HTTPS to the DNSPod API and outbound
+DNS for propagation checks; it does not listen on public port 53. Changing MagicDNS's base domain is a separate
+migration and changes node certificate names. Test the configuration in an isolated environment before rollout.
+
+Provider tests use an in-memory HTTP transport and dummy credentials. Real DNSPod API tests and ACME staging
+issuance are separate, opt-in checks requiring a disposable zone, restricted credentials and explicit approval.
+Mock tests do not establish that a particular CAM policy, account plan or real ACME issuance works.
+
+API references: [CreateRecord](https://cloud.tencent.com/document/api/1427/56180) and
+[DescribeRecordList](https://cloud.tencent.com/document/api/1427/56166).
+
 ### acme-dns
 
 [acme-dns](https://github.com/joohoi/acme-dns) serves challenge records from its own zone. Each certificate name needs

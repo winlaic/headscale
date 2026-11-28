@@ -2623,6 +2623,33 @@ dns:
 			wantToken: "yaml-token",
 		},
 		{
+			name: "tencentcloud credentials from files",
+			yaml: base + `  certificates:
+    enabled: true
+    zone: example.com
+  challenge:
+    provider:
+      name: tencentcloud
+      secret_id: "file:` + secret + `"
+      secret_key: "file:` + secret + `"
+`,
+			wantZone:     "example.com",
+			wantProvider: "*dns.tencentDNS",
+		},
+		{
+			name: "tencentcloud env credentials",
+			yaml: base,
+			env: map[string]string{
+				"HEADSCALE_DNS_CERTIFICATES_ENABLED":          "true",
+				"HEADSCALE_DNS_CERTIFICATES_ZONE":             "example.com",
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_NAME":       "tencentcloud",
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_SECRET_ID":  "marker-id",
+				"HEADSCALE_DNS_CHALLENGE_PROVIDER_SECRET_KEY": "file:" + secret,
+			},
+			wantZone:     "example.com",
+			wantProvider: "*dns.tencentDNS",
+		},
+		{
 			name: "env only",
 			yaml: base,
 			env: map[string]string{

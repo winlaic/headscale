@@ -72,7 +72,8 @@ var providers = map[string]struct {
 	},
 	"powerdns": {build: func() Provider { return new(powerdns.Provider) }, required: []string{"server_url", "api_token"}},
 	// Every request is TSIG-signed.
-	"rfc2136": {build: func() Provider { return new(rfc2136.Provider) }, required: []string{"server", "key_name", "key_alg", "key"}},
+	"rfc2136":      {build: func() Provider { return new(rfc2136.Provider) }, required: []string{"server", "key_name", "key_alg", "key"}},
+	"tencentcloud": {build: func() Provider { return new(tencentDNS) }, required: []string{"secret_id", "secret_key"}},
 }
 
 var (
@@ -187,6 +188,11 @@ func NewProvider(
 
 	err := decode(input, provider)
 	if err != nil {
+		if _, ok := provider.(*tencentDNS); ok {
+			// mapstructure type errors can quote credential values.
+			return nil, fmt.Errorf("%w for %s: expected secret_id, secret_key and optional session_token strings", ErrProviderConfig, name)
+		}
+
 		return nil, fmt.Errorf("%w for %s: %w", ErrProviderConfig, name, err)
 	}
 

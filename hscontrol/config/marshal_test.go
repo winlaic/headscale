@@ -279,6 +279,15 @@ var redactTests = []struct {
 	shown    []string
 }{
 	{
+		name: "tencentcloud credentials",
+		provider: map[string]any{
+			"name": "tencentcloud", "secret_id": "marker-tencent-id",
+			"secret_key": "marker-tencent-key", "session_token": "marker-tencent-session",
+		},
+		hidden: []string{"marker-tencent-id", "marker-tencent-key", "marker-tencent-session"},
+		shown:  []string{"tencentcloud"},
+	},
+	{
 		name:     "string token",
 		provider: map[string]any{"name": "cloudflare", "api_token": "marker-api-token"},
 		hidden:   []string{"marker-api-token"},
